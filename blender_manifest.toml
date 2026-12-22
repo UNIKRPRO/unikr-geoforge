@@ -1,6 +1,6 @@
 schema_version = "1.0.0"
 id = "unikr_geoforge"
-version = "1.0.1"
+version = "1.1.0"
 name = "UNIKR GeoForge"
 tagline = "Accurate real-world 3D city generator (OSM + satellite) for Godot 4"
 maintainer = "Kazantsev Vladimir <unikr_1c@mail.ru>"

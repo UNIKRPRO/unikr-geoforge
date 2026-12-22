@@ -172,60 +172,86 @@ def detect_trees_from_satellite(
 
     canopy_mask = veg_mask & (~exclusion)
 
-    # Sample canopy on a metric grid (min_spacing_m) using density windows
-    step_px = max(2, int(round(min_spacing_m / max(m_per_px, 0.05))))
-    half_win = max(1, step_px // 2)
+    # Natural Poisson-disc sampling over canopy pixels (eliminates artificial grid rows!)
+    canopy_ys, canopy_xs = np.nonzero(canopy_mask)
+    if canopy_ys.size == 0:
+        return existing
 
-    # Spatial hash of existing OSM trees to avoid duplicates
+    # Deterministic seeded shuffle of candidate canopy pixels
+    rng = np.random.default_rng(202601)
+    n_cand = canopy_ys.size
+    # Cap candidate pool to keep sampling instant (< 0.15s) even on large parks
+    max_samples = min(n_cand, max_trees * 18)
+    chosen_idx = rng.choice(n_cand, size=max_samples, replace=False) if n_cand > max_samples else rng.permutation(n_cand)
+
+    # Spatial hash grid for true Euclidean min_spacing_m Poisson-disc distance check
     cell_size = max(2.0, min_spacing_m)
-    occupied = set()
+    min_dist_sq = min_spacing_m * min_spacing_m
+    grid_pts = {}
+
+    def _can_place(wx: float, wy: float) -> bool:
+        gx = int(math.floor(wx / cell_size))
+        gy = int(math.floor(wy / cell_size))
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                for ox, oy in grid_pts.get((gx + dx, gy + dy), ()):
+                    if (wx - ox) * (wx - ox) + (wy - oy) * (wy - oy) < min_dist_sq:
+                        return False
+        return True
+
+    def _register(wx: float, wy: float) -> None:
+        gx = int(math.floor(wx / cell_size))
+        gy = int(math.floor(wy / cell_size))
+        grid_pts.setdefault((gx, gy), []).append((wx, wy))
+
     for t in existing:
-        occupied.add((int(math.floor(t.x / cell_size)), int(math.floor(t.y / cell_size))))
+        _register(t.x, t.y)
 
+    half_win = max(2, int(round((min_spacing_m * 0.45) / max(m_per_px, 0.05))))
     detected: List[TreeData] = []
-    # Deterministic pseudo-jitter from pixel coords so trees look natural, not grid-aligned
-    for py in range(half_win, h - half_win, step_px):
-        for px in range(half_win, w - half_win, step_px):
-            win = canopy_mask[py - half_win : py + half_win + 1, px - half_win : px + half_win + 1]
-            fill = float(np.mean(win))
-            if fill < 0.45:
-                continue
 
-            # Compute weighted centroid inside window for natural placement
-            ys, xs = np.nonzero(win)
-            cx_px = px - half_win + float(np.mean(xs))
-            cy_px = py - half_win + float(np.mean(ys))
+    for idx in chosen_idx:
+        py = int(canopy_ys[idx])
+        px = int(canopy_xs[idx])
+        y0 = max(0, py - half_win)
+        y1 = min(h, py + half_win + 1)
+        x0 = max(0, px - half_win)
+        x1 = min(w, px + half_win + 1)
+        fill = float(np.mean(canopy_mask[y0:y1, x0:x1]))
+        if fill < 0.46:
+            continue
 
-            u = cx_px / max(w - 1, 1)
-            v = 1.0 - cy_px / max(h - 1, 1)
-            wx = proj.min_x + u * proj.width_m
-            wy = proj.min_y + v * proj.height_m
+        # Sub-pixel jitter for completely organic placement
+        jx = float(rng.uniform(-0.4, 0.4))
+        jy = float(rng.uniform(-0.4, 0.4))
+        u = (px + jx) / max(w - 1, 1)
+        v = 1.0 - (py + jy) / max(h - 1, 1)
+        wx = proj.min_x + u * proj.width_m
+        wy = proj.min_y + v * proj.height_m
 
-            gx = int(math.floor(wx / cell_size))
-            gy = int(math.floor(wy / cell_size))
-            if (gx, gy) in occupied:
-                continue
-            occupied.add((gx, gy))
+        if not _can_place(wx, wy):
+            continue
+        _register(wx, wy)
 
-            # Estimate crown radius & height from fill density and color tone
-            crown_r = max(2.0, min(5.8, (0.45 + 0.55 * fill) * min_spacing_m * 0.62))
-            tree_h = crown_r * 2.55
-            # Darker, cooler green tends to be conifer/park canopy
-            c_rgb = rgb[int(min(h - 1, cy_px)), int(min(w - 1, cx_px))]
-            species = "conifer" if (c_rgb[1] < 0.24 and c_rgb[2] > c_rgb[0] * 0.85) else "deciduous"
+        # Organic variation in crown radius and height
+        size_jitter = float(rng.uniform(0.82, 1.24))
+        crown_r = max(2.1, min(6.2, (0.42 + 0.50 * fill) * min_spacing_m * 0.56 * size_jitter))
+        tree_h = crown_r * float(rng.uniform(2.2, 3.0))
+        c_rgb = rgb[py, px]
+        species = "conifer" if (c_rgb[1] < 0.24 and c_rgb[2] > c_rgb[0] * 0.85) else "deciduous"
 
-            detected.append(
-                TreeData(
-                    x=wx,
-                    y=wy,
-                    crown_radius=crown_r,
-                    height=tree_h,
-                    species=species,
-                    source="satellite",
-                )
+        detected.append(
+            TreeData(
+                x=wx,
+                y=wy,
+                crown_radius=crown_r,
+                height=tree_h,
+                species=species,
+                source="satellite",
             )
-            if len(existing) + len(detected) >= max_trees:
-                return existing + detected
+        )
+        if len(existing) + len(detected) >= max_trees:
+            break
 
     return existing + detected
 

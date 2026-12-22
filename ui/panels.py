@@ -44,6 +44,9 @@ class RWG_PT_MainPanel(bpy.types.Panel):
             box.prop(props, "bake_flat_roof_ortho")
             box.prop(props, "detect_trees_from_satellite")
         box.prop(props, "use_terrain")
+        box.prop(props, "use_overture_heights")
+        if props.use_overture_heights:
+            box.prop(props, "overture_geojson_path")
         box.prop(props, "local_osm_path")
 
         # 3. 3D Scene Layers

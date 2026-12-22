@@ -7,6 +7,7 @@ from typing import Dict, List, Optional, Tuple
 
 from ..core.config import GenerationConfig
 from ..core.osm_fetcher import fetch_osm_xml, parse_osm_xml
+from ..core.overture_fetcher import enrich_heights_from_overture, fetch_overture_geojson
 from ..core.projection import LocalProjection
 from ..core.satellite_analysis import detect_trees_from_satellite, extract_building_roof_colors
 from ..core.satellite_fetcher import fetch_satellite_ortho
@@ -130,6 +131,17 @@ def build_blender_scene(cfg: GenerationConfig) -> Dict:
     scene_data = parse_osm_xml(osm_path, proj)
     osm_trees_count = len(scene_data.trees)
 
+    # 1b. Optional Overture Maps building height enrichment
+    overture_enriched = 0
+    if cfg.use_overture_heights or cfg.overture_geojson_path:
+        ov_path = fetch_overture_geojson(
+            cfg.bbox,
+            cache_dir,
+            local_geojson_path=cfg.overture_geojson_path,
+            use_cli=cfg.use_overture_heights,
+        )
+        overture_enriched = enrich_heights_from_overture(scene_data, ov_path, proj)
+
     # 2. Fetch satellite ortho (optional)
     ortho_rgb = None
     if cfg.use_satellite:
@@ -246,6 +258,7 @@ def build_blender_scene(cfg: GenerationConfig) -> Dict:
         "origin_latlon": [proj.origin_lat, proj.origin_lon],
         "size_m": [round(proj.width_m, 2), round(proj.height_m, 2)],
         "buildings_count": len(scene_data.buildings) + len(scene_data.building_parts),
+        "overture_heights_enriched": overture_enriched,
         "roofs_colored_from_satellite": enriched_roofs,
         "roads_count": len(scene_data.roads),
         "railways_count": len(scene_data.railways),

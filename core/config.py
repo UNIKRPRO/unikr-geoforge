@@ -48,6 +48,10 @@ class GenerationConfig:
     use_terrain: bool = False
     terrain_resolution: int = 48
 
+    # Optional Overture Maps building height enrichment
+    use_overture_heights: bool = False
+    overture_geojson_path: str = ""
+
     # Layers
     build_roads: bool = True
     build_sidewalks: bool = True
@@ -65,8 +69,8 @@ class GenerationConfig:
     default_floor_height: float = 3.1
     ground_floor_height: float = 3.7
     default_building_levels: int = 4
-    tree_min_spacing: float = 5.5
-    tree_max_count: int = 2500
+    tree_min_spacing: float = 7.0
+    tree_max_count: int = 1800
 
     # Godot 4 conventions
     godot_collision_suffix: bool = True

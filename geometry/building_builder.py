@@ -82,12 +82,34 @@ def classify_building_style(b: BuildingData, area_m2: float) -> str:
 
 
 def resolve_building_heights(b: BuildingData, cfg: GenerationConfig, area_m2: float) -> Tuple[float, float, float]:
-    """Return (z_min, z_wall_top, z_roof_top) in meters above ground."""
+    """Return (z_min, z_wall_top, z_roof_top) in meters above ground.
+
+    Includes sanity validation against corrupted OSM height tags (e.g. a 3-story
+    school erroneously tagged height=51 -> falls back to building:levels).
+    """
     z_min = max(0.0, b.min_height)
     levels = b.levels
+    btype = (b.tags.get("building") or b.tags.get("building:part") or "").lower()
+    is_tall_exception = b.is_landmark or btype in (
+        "cathedral", "church", "chapel", "tower", "bell_tower", "stadium", "hangar", "silo", "chimney"
+    )
 
-    if b.height > 0.5:
-        total_h = b.height
+    # Sanity-check explicit OSM height against building:levels
+    explicit_h = b.height
+    if explicit_h > 0.5 and levels > 0 and not is_tall_exception:
+        m_per_level = explicit_h / float(levels)
+        if m_per_level > 6.0 or m_per_level < 1.8:
+            # Corrupted OSM height typo (e.g. school levels=3, height=51) -> trust levels
+            explicit_h = 0.0
+    elif explicit_h > 0.5 and levels == 0 and not is_tall_exception:
+        # Guard against blatant typos on small low-rise typologies
+        if btype in ("house", "detached", "garage", "garages", "shed", "kiosk", "hut") and explicit_h > 14.0:
+            explicit_h = 0.0
+        elif btype in ("school", "kindergarten") and explicit_h > 24.0:
+            explicit_h = 0.0
+
+    if explicit_h > 0.5:
+        total_h = explicit_h
     elif levels > 0:
         if levels == 1:
             total_h = cfg.ground_floor_height
@@ -95,13 +117,14 @@ def resolve_building_heights(b: BuildingData, cfg: GenerationConfig, area_m2: fl
             total_h = cfg.ground_floor_height + (levels - 1) * cfg.default_floor_height
     else:
         # Smart default by building type & footprint area
-        btype = (b.tags.get("building") or b.tags.get("building:part") or "").lower()
         if btype in ("kiosk", "shed", "garage", "garages", "hut", "roof"):
             total_h = 3.2
         elif btype in ("cathedral", "church"):
             total_h = 26.0
         elif btype in ("chapel",):
             total_h = 12.0
+        elif btype in ("school", "kindergarten"):
+            total_h = 10.5
         elif btype in ("mall", "commercial", "retail", "supermarket"):
             total_h = 11.0 if area_m2 > 1000.0 else 7.5
         elif btype in ("house", "detached"):
@@ -112,20 +135,24 @@ def resolve_building_heights(b: BuildingData, cfg: GenerationConfig, area_m2: fl
 
     total_h = max(z_min + 2.5, total_h)
 
-    # Infer roof height for pitched/domed roofs
+    # Infer roof height for pitched/domed/vaulted roofs
     roof_h = b.roof_height
     shape = b.roof_shape
     if shape != "flat" and roof_h <= 0.1:
         if shape in ("dome", "onion"):
             radius = math.sqrt(max(area_m2, 4.0) / math.pi)
-            roof_h = min(radius * 1.15, max(3.0, total_h * 0.45))
+            # Proper architectural dome/onion proportion (tall cupolas on church drums!)
+            roof_h = max(radius * 1.45, min(radius * 2.1, (total_h - z_min) * 0.42))
+        elif shape == "round":
+            radius = math.sqrt(max(area_m2, 4.0) / math.pi)
+            roof_h = min(radius * 0.65, max(1.2, (total_h - z_min) * 0.35))
         elif shape in ("gabled", "hipped", "mansard", "pyramidal", "skillion", "half-hipped"):
             roof_h = min(5.5, max(2.0, math.sqrt(max(area_m2, 16.0)) * 0.16))
         else:
             roof_h = 0.0
 
     # Clamp roof height so walls remain positive
-    max_roof = max(0.0, (total_h - z_min) * 0.65)
+    max_roof = max(0.0, (total_h - z_min) * 0.62)
     roof_h = min(roof_h, max_roof)
     z_wall_top = total_h - roof_h
     return (z_min, z_wall_top, total_h)
@@ -329,20 +356,13 @@ def _add_pitched_or_domed_roof(
 
     cx, cy = polygon_centroid(ring_ccw)
 
-    # 1. Dome / Onion (key for Cathedral of Christ the Saviour & Chapels!)
+    # 1. Dome / Onion with proper architectural drum + cupola (key for cathedrals & chapels!)
     if roof_shape in ("dome", "onion"):
-        # Compute average radius from centroid
         radii = [math.hypot(p[0] - cx, p[1] - cy) for p in ring_ccw]
         avg_r = max(1.0, sum(radii) / len(radii))
         segs = max(12, min(20, n if n >= 12 else 16))
-        rings_profile = (
-            # (height_frac, radius_frac)
-            [(0.0, 1.0), (0.20, 1.08), (0.45, 0.92), (0.72, 0.50), (0.90, 0.18), (1.0, 0.0)]
-            if roof_shape == "onion"
-            else [(0.0, 1.0), (0.28, 0.94), (0.55, 0.76), (0.80, 0.48), (0.95, 0.20), (1.0, 0.0)]
-        )
 
-        # Base cap so dome sits cleanly on non-circular footprint
+        # Base cap so drum sits cleanly on non-circular footprint
         for a, b, c in triangulate_polygon_earclip(ring_ccw):
             pa, pb, pc = ring_ccw[a], ring_ccw[b], ring_ccw[c]
             batch.add_face(
@@ -351,10 +371,35 @@ def _add_pitched_or_domed_roof(
                 roof_mat,
             )
 
-        # Lathed dome rings
+        # Cylindrical/octagonal drum (bottom 35% of roof_h) using wall material
+        drum_h = roof_h * 0.34
+        z_drum_top = z_eave + drum_h
+        drum_r = avg_r * 0.92
+        cupola_h = roof_h - drum_h
+
+        drum_bot = [
+            (cx + math.cos(2.0 * math.pi * s / segs) * drum_r, cy + math.sin(2.0 * math.pi * s / segs) * drum_r, z_eave)
+            for s in range(segs)
+        ]
+        drum_top = [
+            (cx + math.cos(2.0 * math.pi * s / segs) * drum_r, cy + math.sin(2.0 * math.pi * s / segs) * drum_r, z_drum_top)
+            for s in range(segs)
+        ]
+        for s in range(segs):
+            sn = (s + 1) % segs
+            u0, u1 = s / segs * 4.0, (s + 1) / segs * 4.0
+            batch.add_face([drum_bot[s], drum_bot[sn], drum_top[sn], drum_top[s]], [(u0, 0.28), (u1, 0.28), (u1, 0.72), (u0, 0.72)], wall_mat)
+
+        # Lathed cupola profile above drum
+        rings_profile = (
+            [(0.0, 0.94), (0.18, 1.08), (0.42, 0.96), (0.68, 0.56), (0.86, 0.22), (1.0, 0.0)]
+            if roof_shape == "onion"
+            else [(0.0, 0.96), (0.24, 1.02), (0.50, 0.86), (0.76, 0.54), (0.92, 0.22), (1.0, 0.0)]
+        )
+
         ring_pts_3d: List[List[Tuple[float, float, float]]] = []
         for hf, rf in rings_profile[:-1]:
-            z = z_eave + hf * roof_h
+            z = z_drum_top + hf * cupola_h
             rad = avg_r * rf
             pts = []
             for s in range(segs):
@@ -378,6 +423,34 @@ def _add_pitched_or_domed_roof(
         for s in range(segs):
             sn = (s + 1) % segs
             batch.add_face([top_ring[s], top_ring[sn], apex], [(0, 0.9), (1, 0.9), (0.5, 1.0)], roof_mat)
+        return
+
+    # 1b. Round / Barrel Vault roof (roof:shape=round, e.g. arched cathedral entrances)
+    if roof_shape == "round" and not holes:
+        (ocx, ocy), (ux, uy), (vx, vy), hu, hv = oriented_bbox(ring_ccw)
+        arch_steps = 8
+        # Build semicircular arch ribs along axis_u spanning [-hv, +hv] along axis_v
+        rib_start = []
+        rib_end = []
+        for k in range(arch_steps + 1):
+            ang = math.pi * (k / arch_steps)  # 0 -> pi
+            v_off = -math.cos(ang) * hv
+            z_off = math.sin(ang) * roof_h
+            rib_start.append((ocx - ux * hu + vx * v_off, ocy - uy * hu + vy * v_off, z_eave + z_off))
+            rib_end.append((ocx + ux * hu + vx * v_off, ocy + uy * hu + vy * v_off, z_eave + z_off))
+
+        for k in range(arch_steps):
+            batch.add_face(
+                [rib_start[k], rib_end[k], rib_end[k + 1], rib_start[k + 1]],
+                [(0.0, k / arch_steps), (hu * 2.0 / 3.5, k / arch_steps), (hu * 2.0 / 3.5, (k + 1) / arch_steps), (0.0, (k + 1) / arch_steps)],
+                roof_mat,
+            )
+        # Front & back semicircular end caps
+        c_start = (ocx - ux * hu, ocy - uy * hu, z_eave)
+        c_end = (ocx + ux * hu, ocy + uy * hu, z_eave)
+        for k in range(arch_steps):
+            batch.add_face([c_start, rib_start[k + 1], rib_start[k]], [(0.5, 0.28), (1.0, 0.6), (0.0, 0.6)], wall_mat)
+            batch.add_face([c_end, rib_end[k], rib_end[k + 1]], [(0.5, 0.28), (0.0, 0.6), (1.0, 0.6)], wall_mat)
         return
 
     # 2. Mansard (inward inset top deck + sloped skirt)

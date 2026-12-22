@@ -43,18 +43,57 @@ MeshDataTuple = Tuple[
 ]
 
 
+def _subdivide_polyline(points: List[Point2D], max_seg_m: float = 12.0) -> List[Point2D]:
+    """Subdivide long polyline segments so roads conform smoothly to DEM terrain without poking."""
+    if len(points) < 2:
+        return list(points)
+    out: List[Point2D] = [points[0]]
+    for i in range(len(points) - 1):
+        p0, p1 = points[i], points[i + 1]
+        d = math.hypot(p1[0] - p0[0], p1[1] - p0[1])
+        if d > max_seg_m:
+            steps = int(math.ceil(d / max_seg_m))
+            for k in range(1, steps):
+                t = k / steps
+                out.append((p0[0] + (p1[0] - p0[0]) * t, p0[1] + (p1[1] - p0[1]) * t))
+        out.append(p1)
+    return out
+
+
+def _subdivide_ring(ring: List[Point2D], max_seg_m: float = 15.0) -> List[Point2D]:
+    if len(ring) < 3:
+        return list(ring)
+    out: List[Point2D] = []
+    n = len(ring)
+    for i in range(n):
+        p0, p1 = ring[i], ring[(i + 1) % n]
+        out.append(p0)
+        d = math.hypot(p1[0] - p0[0], p1[1] - p0[1])
+        if d > max_seg_m:
+            steps = int(math.ceil(d / max_seg_m))
+            for k in range(1, steps):
+                t = k / steps
+                out.append((p0[0] + (p1[0] - p0[0]) * t, p0[1] + (p1[1] - p0[1]) * t))
+    return out
+
+
 def _union_polygons_planar(
     polygons: List[List[Point2D]],
     z_sampler: TerrainSampler,
     z_offset: float,
     uv_scale_m: float = 4.0,
+    subdivide_for_dem: bool = False,
 ) -> MeshDataTuple:
     """Merge a list of 2D CCW polygons into a single non-overlapping planar mesh.
 
     Inside Blender, uses delaunay_2d_cdt(output_type=3) which computes the exact
     2D union of all overlapping polygons (ideal for road intersections!).
     """
-    valid_polys = [ensure_ccw(p) for p in polygons if len(p) >= 3 and abs(signed_area(p)) > 0.1]
+    valid_polys = []
+    for p in polygons:
+        ccw = ensure_ccw(p)
+        if len(ccw) >= 3 and abs(signed_area(ccw)) > 0.1:
+            valid_polys.append(_subdivide_ring(ccw, 14.0) if subdivide_for_dem else ccw)
     if not valid_polys:
         return ([], [], [])
 
@@ -267,36 +306,51 @@ def build_all_ground_layers(
     z_sampler: TerrainSampler,
     cfg: GenerationConfig,
 ) -> Dict[str, MeshDataTuple]:
-    """Generate all non-overlapping ground layers as clean mesh tuples."""
+    """Generate all non-overlapping ground layers with crisp vertical separation (zero z-fighting)."""
     layers: Dict[str, MeshDataTuple] = {}
+    has_dem = z_sampler.grid is not None
+    # Extra clearance above coarse DEM triangles so terrain never pokes through flat roads/plazas
+    dem_lift = 0.25 if has_dem else 0.0
 
     # 1. Base terrain slab (receives satellite ortho or urban ground base material)
     res = cfg.terrain_resolution if cfg.use_terrain else 8
     layers["Terrain_Base"] = build_base_terrain_mesh(proj, z_sampler, resolution=res)
 
-    # 2. Parks & grass areas
-    grass_polys = [a.outer for a in scene.areas if a.category in ("grass", "forest")]
-    if grass_polys:
-        layers["Parks_Grass"] = _union_polygons_planar(grass_polys, z_sampler, z_offset=0.025, uv_scale_m=6.0)
-
-    # 3. Water (ponds, rivers, streams like ручей Парковый)
+    # 2. Water (ponds, rivers, streams like ручей Парковый)
     if cfg.build_water:
         water_polys = [a.outer for a in scene.water_areas]
         for ww in scene.waterways:
-            poly = buffer_polyline_to_polygon(ww.points, ww.width * 0.5, round_caps=True)
+            pts = _subdivide_polyline(ww.points, 12.0) if has_dem else ww.points
+            poly = buffer_polyline_to_polygon(pts, ww.width * 0.5, round_caps=True)
             if poly:
                 water_polys.append(poly)
         if water_polys:
-            layers["Water"] = _union_polygons_planar(water_polys, z_sampler, z_offset=0.015, uv_scale_m=8.0)
+            layers["Water"] = _union_polygons_planar(
+                water_polys, z_sampler, z_offset=0.04 + dem_lift * 0.4, uv_scale_m=8.0, subdivide_for_dem=has_dem
+            )
 
-    # 4. Vehicular roadways (asphalt vs cobblestone) — unified planar mesh!
+    # 3. Parks & grass areas
+    grass_polys = [a.outer for a in scene.areas if a.category in ("grass", "forest")]
+    if grass_polys:
+        layers["Parks_Grass"] = _union_polygons_planar(
+            grass_polys, z_sampler, z_offset=0.08 + dem_lift * 0.6, uv_scale_m=6.0, subdivide_for_dem=has_dem
+        )
+
+    # 4. Parking lots
+    parking_polys = [a.outer for a in scene.areas if a.category == "parking"]
+    if parking_polys:
+        layers["Parking_Lots"] = _union_polygons_planar(
+            parking_polys, z_sampler, z_offset=0.12 + dem_lift * 0.8, uv_scale_m=5.0, subdivide_for_dem=has_dem
+        )
+
+    # 5. Vehicular roadways (asphalt vs cobblestone) — unified planar mesh!
     if cfg.build_roads and scene.roads:
         asphalt_polys: List[List[Point2D]] = []
         cobble_polys: List[List[Point2D]] = []
-        sidewalk_strips: List[Tuple[List[Point2D], List[List[Point2D]]]] = []
 
         for rd in scene.roads:
-            poly = buffer_polyline_to_polygon(rd.points, rd.width * 0.5, round_caps=True)
+            pts = _subdivide_polyline(rd.points, 12.0) if has_dem else rd.points
+            poly = buffer_polyline_to_polygon(pts, rd.width * 0.5, round_caps=True)
             if not poly:
                 continue
             surf = rd.surface.lower()
@@ -305,47 +359,49 @@ def build_all_ground_layers(
             else:
                 asphalt_polys.append(poly)
 
-            # Generate flanking sidewalks with curb height for major urban streets
-            if cfg.build_sidewalks and rd.highway in ("primary", "secondary", "tertiary", "residential"):
-                sw_outer = buffer_polyline_to_polygon(rd.points, rd.width * 0.5 + 2.2, round_caps=True)
-                if sw_outer:
-                    sidewalk_strips.append((sw_outer, [poly]))
-
         if asphalt_polys:
-            layers["Roads_Asphalt"] = _union_polygons_planar(asphalt_polys, z_sampler, z_offset=0.05, uv_scale_m=5.0)
+            layers["Roads_Asphalt"] = _union_polygons_planar(
+                asphalt_polys, z_sampler, z_offset=0.16 + dem_lift, uv_scale_m=5.0, subdivide_for_dem=has_dem
+            )
         if cobble_polys:
-            layers["Roads_Cobblestone"] = _union_polygons_planar(cobble_polys, z_sampler, z_offset=0.055, uv_scale_m=3.0)
-
-    # 5. Parking lots
-    parking_polys = [a.outer for a in scene.areas if a.category == "parking"]
-    if parking_polys:
-        layers["Parking_Lots"] = _union_polygons_planar(parking_polys, z_sampler, z_offset=0.045, uv_scale_m=5.0)
+            layers["Roads_Cobblestone"] = _union_polygons_planar(
+                cobble_polys, z_sampler, z_offset=0.19 + dem_lift, uv_scale_m=3.0, subdivide_for_dem=has_dem
+            )
 
     # 6. Plazas, footways & railway platforms (raised with crisp 14cm curbs for first-person!)
     if cfg.build_plazas:
         plaza_items: List[Tuple[List[Point2D], List[List[Point2D]]]] = []
         for a in scene.areas:
             if a.category in ("plaza", "railway_platform"):
-                plaza_items.append((a.outer, a.holes))
+                outer = _subdivide_ring(a.outer, 14.0) if has_dem else a.outer
+                plaza_items.append((outer, a.holes))
         if plaza_items:
             layers["Plazas_Paved"] = _extrude_flat_slab(
-                plaza_items, z_sampler, z_top=0.05 + cfg.curb_height, z_bottom=0.02, uv_scale_m=3.0
+                plaza_items,
+                z_sampler,
+                z_top=0.16 + dem_lift + cfg.curb_height,
+                z_bottom=0.08 + dem_lift * 0.5,
+                uv_scale_m=3.0,
             )
 
     if cfg.build_sidewalks and scene.footways:
         fw_polys = [
-            buffer_polyline_to_polygon(fw.points, fw.width * 0.5, round_caps=True)
+            buffer_polyline_to_polygon(
+                _subdivide_polyline(fw.points, 12.0) if has_dem else fw.points,
+                fw.width * 0.5,
+                round_caps=True,
+            )
             for fw in scene.footways
         ]
         fw_polys = [p for p in fw_polys if p]
         if fw_polys:
             layers["Footways_Paths"] = _union_polygons_planar(
-                fw_polys, z_sampler, z_offset=0.04 + cfg.curb_height * 0.65, uv_scale_m=2.5
+                fw_polys, z_sampler, z_offset=0.24 + dem_lift, uv_scale_m=2.5, subdivide_for_dem=has_dem
             )
 
     # 7. Railways & Tramways
     if cfg.build_railways and scene.railways:
-        bed_mesh, rails_mesh = _build_rail_strips(scene.railways, z_sampler, z_base=0.06)
+        bed_mesh, rails_mesh = _build_rail_strips(scene.railways, z_sampler, z_base=0.22 + dem_lift)
         if bed_mesh[0]:
             layers["Railways_Ballast"] = bed_mesh
         if rails_mesh[0]:

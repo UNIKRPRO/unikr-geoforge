@@ -8,7 +8,7 @@
 bl_info = {
     "name": "UNIKR GeoForge",
     "author": "Kazantsev Vladimir (Russia) <unikr_1c@mail.ru>",
-    "version": (1, 0, 1),
+    "version": (1, 1, 0),
     "blender": (3, 6, 0),
     "location": "View3D > Sidebar (N) > UNIKR GeoForge",
     "description": "Generate accurate, game-ready 3D copies of real-world locations (OSM + satellite) for Godot 4",

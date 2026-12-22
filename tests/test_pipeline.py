@@ -369,6 +369,86 @@ class TestRealWorld2Godot(unittest.TestCase):
             self.assertIsNotNone(loaded)
             self.assertTrue(np.array_equal(alb, loaded))
 
+    def test_07_v11_height_sanity_round_roof_overture_and_poisson(self):
+        from unikr_geoforge.core.osm_model import BuildingData, OSMSceneData
+        from unikr_geoforge.core.overture_fetcher import enrich_heights_from_overture
+        from unikr_geoforge.geometry.building_builder import resolve_building_heights
+
+        bbox = TEST_BBOX
+        proj = LocalProjection(bbox)
+        cfg = GenerationConfig(bbox=bbox)
+
+        # 1) Corrupted OSM height (3-story school tagged height=51 -> must clamp to ~10m!)
+        bad_school = BuildingData(
+            osm_id="w128028009",
+            outer=[(0, 0), (20, 0), (20, 10), (0, 10)],
+            tags={"building": "school", "building:levels": "3", "height": "51"},
+            height=51.0,
+            levels=3,
+        )
+        _zmin, _zwall, ztop = resolve_building_heights(bad_school, cfg, 200.0)
+        self.assertLess(ztop, 14.0, f"Corrupted school height was not sanitized: {ztop}")
+        self.assertGreater(ztop, 8.0)
+
+        # 2) Round barrel vault roof + dome with drum
+        sc = OSMSceneData(
+            buildings=[
+                BuildingData(
+                    osm_id="w_arch",
+                    outer=[(0, 0), (8, 0), (8, 5), (0, 5)],
+                    tags={"building": "church", "height": "7", "roof:shape": "round"},
+                    height=7.0,
+                    roof_shape="round",
+                ),
+                BuildingData(
+                    osm_id="w_dome",
+                    outer=[(20, 0), (28, 0), (28, 8), (20, 8)],
+                    tags={"building": "cathedral", "height": "55", "roof:shape": "dome"},
+                    height=55.0,
+                    roof_shape="dome",
+                    is_landmark=True,
+                ),
+            ]
+        )
+        cb, lb, _lm = build_all_buildings(sc, proj, TerrainSampler(proj, None), cfg)
+        _assert_mesh_valid(self, cb.verts, cb.faces, cb.uvs, "RoundRoof")
+        _assert_mesh_valid(self, lb.verts, lb.faces, lb.uvs, "DomeWithDrum")
+
+        # 3) Overture Maps GeoJSON height enrichment
+        lat0, lon0 = proj.xy_to_latlon(5.0, 5.0)
+        ov_geojson = {
+            "type": "FeatureCollection",
+            "features": [
+                {
+                    "type": "Feature",
+                    "properties": {"height": 14.5, "num_floors": 4},
+                    "geometry": {
+                        "type": "Polygon",
+                        "coordinates": [[
+                            [lon0 - 0.0001, lat0 - 0.0001],
+                            [lon0 + 0.0001, lat0 - 0.0001],
+                            [lon0 + 0.0001, lat0 + 0.0001],
+                            [lon0 - 0.0001, lat0 + 0.0001],
+                            [lon0 - 0.0001, lat0 - 0.0001],
+                        ]],
+                    },
+                }
+            ],
+        }
+        sc_ov = OSMSceneData(
+            buildings=[
+                BuildingData(osm_id="w_no_h", outer=[(0, 0), (10, 0), (10, 10), (0, 10)], tags={"building": "yes"})
+            ]
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            gp = os.path.join(tmp, "overture.geojson")
+            with open(gp, "w", encoding="utf-8") as f:
+                json.dump(ov_geojson, f)
+            cnt = enrich_heights_from_overture(sc_ov, gp, proj)
+            self.assertEqual(cnt, 1)
+            self.assertAlmostEqual(sc_ov.buildings[0].height, 14.5, places=2)
+            self.assertEqual(sc_ov.buildings[0].levels, 4)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

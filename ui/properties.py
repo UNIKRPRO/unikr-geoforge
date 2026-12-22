@@ -64,6 +64,16 @@ class RWGSceneProperties(bpy.types.PropertyGroup):
         description="Download elevation tiles (leave off for flat urban ground)",
         default=False,
     )
+    use_overture_heights: BoolProperty(
+        name="Overture Maps Heights (optional)",
+        description="Enrich missing/invalid OSM building heights via local Overture GeoJSON or overturemaps CLI",
+        default=False,
+    )
+    overture_geojson_path: StringProperty(
+        name="Overture .geojson",
+        subtype="FILE_PATH",
+        default="",
+    )
 
     # Layers
     build_roads: BoolProperty(name="Roads & Intersections", default=True)
@@ -91,7 +101,7 @@ class RWGSceneProperties(bpy.types.PropertyGroup):
         default=True,
     )
     curb_height: FloatProperty(name="Curb Height (m)", default=0.14, min=0.04, max=0.35)
-    tree_min_spacing: FloatProperty(name="Tree Spacing (m)", default=5.5, min=2.5, max=15.0)
+    tree_min_spacing: FloatProperty(name="Tree Spacing (m)", default=7.0, min=2.5, max=18.0)
     godot_collision_suffix: BoolProperty(
         name="Godot Collisions (-col)",
         description="Append -col suffix to ground, roads, plazas, and buildings for auto-collisions in Godot 4",
@@ -122,6 +132,8 @@ class RWGSceneProperties(bpy.types.PropertyGroup):
             satellite_local_path=bpy.path.abspath(self.satellite_local_path) if self.satellite_local_path else "",
             satellite_zoom=self.satellite_zoom,
             use_terrain=self.use_terrain,
+            use_overture_heights=self.use_overture_heights,
+            overture_geojson_path=bpy.path.abspath(self.overture_geojson_path) if self.overture_geojson_path else "",
             build_roads=self.build_roads,
             build_sidewalks=self.build_sidewalks,
             build_plazas=self.build_plazas,
