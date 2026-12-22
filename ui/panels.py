@@ -1,4 +1,4 @@
-"""Blender 3D Viewport N-panel for RealWorld2Godot."""
+"""Blender 3D Viewport N-panel for UNIKR GeoForge."""
 
 import bpy
 
@@ -14,10 +14,9 @@ class RWG_PT_MainPanel(bpy.types.Panel):
         layout = self.layout
         props = context.scene.unikr_geoforge
 
-        # 1. Location & Coordinates
+        # 1. Map Area & Coordinates
         box = layout.box()
-        box.label(text="1. Область карты (координаты)", icon="WORLD")
-        box.prop(props, "location_preset", text="")
+        box.label(text="1. Map Area (Coordinates)", icon="WORLD")
         row = box.row(align=True)
         row.operator("unikr_gf.paste_coords", icon="PASTEDOWN")
         box.prop(props, "paste_radius_m")
@@ -29,12 +28,12 @@ class RWG_PT_MainPanel(bpy.types.Panel):
         row.prop(props, "bbox_east")
         col.prop(props, "bbox_south")
 
-        # 2. Satellite & Terrain
+        # 2. Satellite & Data Sources
         box = layout.box()
-        box.label(text="2. Спутник и данные", icon="IMAGE_DATA")
+        box.label(text="2. Satellite & Data", icon="IMAGE_DATA")
         box.prop(props, "use_satellite")
         if props.use_satellite:
-            box.prop(props, "satellite_source", text="Источник")
+            box.prop(props, "satellite_source", text="Source")
             if props.satellite_source == "CUSTOM_URL":
                 box.prop(props, "satellite_custom_url")
             elif props.satellite_source == "LOCAL_FILE":
@@ -47,9 +46,9 @@ class RWG_PT_MainPanel(bpy.types.Panel):
         box.prop(props, "use_terrain")
         box.prop(props, "local_osm_path")
 
-        # 3. Layers
+        # 3. 3D Scene Layers
         box = layout.box()
-        box.label(text="3. Слои 3D-сцены (от 1-го лица)", icon="MOD_BUILD")
+        box.label(text="3. 3D Layers (First-Person)", icon="MOD_BUILD")
         grid = box.grid_flow(columns=2, align=True)
         grid.prop(props, "build_roads")
         grid.prop(props, "build_sidewalks")
@@ -74,7 +73,7 @@ class RWG_PT_MainPanel(bpy.types.Panel):
 
         # 5. Godot 4 Export
         box = layout.box()
-        box.label(text="4. Экспорт в Godot 4", icon="EXPORT")
+        box.label(text="4. Export to Godot 4", icon="EXPORT")
         box.prop(props, "export_glb_path", text="")
         row = box.row()
         row.scale_y = 1.25

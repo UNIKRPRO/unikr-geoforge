@@ -16,7 +16,8 @@ PARENT_DIR = os.path.dirname(REPO_ROOT)
 if PARENT_DIR not in sys.path:
     sys.path.insert(0, PARENT_DIR)
 
-from unikr_geoforge.core.config import GeoBBox, GenerationConfig, LOCATION_PRESETS
+from unikr_geoforge.core.config import GeoBBox, GenerationConfig
+TEST_BBOX = GeoBBox(south=54.7178, west=20.4945, north=54.7232, east=20.5062)
 from unikr_geoforge.core.image_io import save_png_rgba, load_image_rgb
 from unikr_geoforge.core.osm_fetcher import parse_osm_xml
 from unikr_geoforge.core.projection import LocalProjection, latlon_to_tile_float, tile_to_quadkey
@@ -205,7 +206,7 @@ class TestRealWorld2Godot(unittest.TestCase):
             ast.parse(src, filename=path)
 
     def test_02_projection_and_tiles(self):
-        _label, bbox = LOCATION_PRESETS["KALININGRAD_POBEDY"]
+        bbox = TEST_BBOX
         proj = LocalProjection(bbox)
         self.assertGreater(proj.width_m, 500.0)
         self.assertGreater(proj.height_m, 400.0)
@@ -268,7 +269,7 @@ class TestRealWorld2Godot(unittest.TestCase):
         self.assertAlmostEqual(hv, 10.0, places=2)
 
     def test_05_full_synthetic_pipeline_and_satellite_cv(self):
-        _label, bbox = LOCATION_PRESETS["KALININGRAD_POBEDY"]
+        bbox = TEST_BBOX
         proj = LocalProjection(bbox)
 
         with tempfile.TemporaryDirectory() as tmp:

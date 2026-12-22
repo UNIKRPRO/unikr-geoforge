@@ -11,7 +11,7 @@ bl_info = {
     "version": (1, 0, 0),
     "blender": (3, 6, 0),
     "location": "View3D > Sidebar (N) > UNIKR GeoForge",
-    "description": "Генерация точных игровых 3D-копий реальных мест (OSM + спутник) для Godot 4 от первого лица",
+    "description": "Generate accurate, game-ready 3D copies of real-world locations (OSM + satellite) for Godot 4",
     "category": "Import-Export",
 }
 

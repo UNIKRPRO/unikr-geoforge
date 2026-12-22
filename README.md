@@ -34,7 +34,7 @@
 4. Press `N` in the 3D Viewport and open the **UNIKR GeoForge** tab.
 
 ### Quick Start (3 Steps)
-1. Pick a built-in preset (e.g. **Kaliningrad — Ploshchad Pobedy & Cathedral**) or copy any link from Yandex Maps / OpenStreetMap / Google Maps and click **Paste URL / Coordinates**.
+1. Copy any link from Yandex Maps / OpenStreetMap / Google Maps (or raw coordinates) and click **Paste URL / Coordinates**, or enter `North / South / West / East` manually.
 2. Click **Generate 3D Map**.
 3. Choose an output path and click **Export to Godot 4 (.glb)**, then drop the `.glb` into your Godot 4 project.
 
@@ -72,9 +72,9 @@ For detailed instructions, see **[GUIDE_EN.md](GUIDE_EN.md)**.
 4. В окне 3D Viewport нажмите `N` и откройте вкладку **UNIKR GeoForge**.
 
 ### Быстрый старт (3 шага)
-1. Выберите готовый пресет (например, **«Калининград — Площадь Победы и Собор»**) **или** скопируйте ссылку нужного места в Яндекс.Картах / OpenStreetMap / Google Maps и нажмите **«Вставить ссылку / координаты»**.
-2. Нажмите **«Сгенерировать 3D-карту»**.
-3. Укажите путь и нажмите **«Экспорт в Godot 4 (.glb)»** — затем перетащите `.glb` в папку вашего проекта Godot 4.
+1. Скопируйте ссылку нужного места в Яндекс.Картах / OpenStreetMap / Google Maps (или координаты) и нажмите **Paste URL / Coordinates**, либо введите `North / South / West / East` вручную.
+2. Нажмите **Generate 3D Map**.
+3. Укажите путь и нажмите **Export to Godot 4 (.glb)** — затем перетащите `.glb` в папку вашего проекта Godot 4.
 
 Подробное руководство на русском языке см. в файле **[GUIDE_RU.md](GUIDE_RU.md)**.
 

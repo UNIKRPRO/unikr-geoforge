@@ -314,16 +314,16 @@ class TestBlenderMockAndLiveKaliningrad(unittest.TestCase):
                 importlib.import_module(mod_name)
 
         import unikr_geoforge
-        from unikr_geoforge.core.config import GenerationConfig, LOCATION_PRESETS
+        from unikr_geoforge.core.config import GenerationConfig
         from unikr_geoforge.godot.exporter import build_blender_scene, export_godot_glb
-        from unikr_geoforge.tests.test_pipeline import SYNTHETIC_OSM_XML
+        from unikr_geoforge.tests.test_pipeline import SYNTHETIC_OSM_XML, TEST_BBOX
 
         # Test register / unregister lifecycle
         unikr_geoforge.register()
         self.assertEqual(len(bpy.utils._registered), 6)
         self.assertTrue(hasattr(bpy.types.Scene, "unikr_geoforge"))
 
-        _label, bbox = LOCATION_PRESETS["KALININGRAD_POBEDY"]
+        bbox = TEST_BBOX
         with tempfile.TemporaryDirectory() as tmp:
             osm_path = os.path.join(tmp, "kaliningrad_synth.osm")
             with open(osm_path, "w", encoding="utf-8") as f:
@@ -359,7 +359,7 @@ class TestBlenderMockAndLiveKaliningrad(unittest.TestCase):
 
     def test_02_live_kaliningrad_ploshchad_pobedy_real_data(self):
         """Fetch real Kaliningrad Ploshchad Pobedy OSM + Esri satellite tiles and verify full pipeline!"""
-        from unikr_geoforge.core.config import GenerationConfig, LOCATION_PRESETS
+        from unikr_geoforge.core.config import GenerationConfig
         from unikr_geoforge.core.osm_fetcher import fetch_osm_xml, parse_osm_xml
         from unikr_geoforge.core.projection import LocalProjection
         from unikr_geoforge.core.satellite_analysis import (
@@ -371,9 +371,9 @@ class TestBlenderMockAndLiveKaliningrad(unittest.TestCase):
         from unikr_geoforge.geometry.building_builder import build_all_buildings
         from unikr_geoforge.geometry.ground_builder import build_all_ground_layers
         from unikr_geoforge.geometry.tree_builder import build_tree_instance_transforms
-        from unikr_geoforge.tests.test_pipeline import _assert_mesh_valid
+        from unikr_geoforge.tests.test_pipeline import TEST_BBOX, _assert_mesh_valid
 
-        _label, bbox = LOCATION_PRESETS["KALININGRAD_POBEDY"]
+        bbox = TEST_BBOX
         proj = LocalProjection(bbox)
 
         with tempfile.TemporaryDirectory() as tmp:

@@ -74,27 +74,6 @@ class GenerationConfig:
     collection_name: str = "UNIKR_GeoForge_Map"
 
 
-# Built-in presets (including Kaliningrad Ploshchad Pobedy from the user's screenshots)
-LOCATION_PRESETS: Dict[str, Tuple[str, GeoBBox]] = {
-    "KALININGRAD_POBEDY": (
-        "Калининград — Площадь Победы и Собор",
-        GeoBBox(south=54.7178, west=20.4945, north=54.7232, east=20.5062),
-    ),
-    "KALININGRAD_ISLAND": (
-        "Калининград — Остров Канта",
-        GeoBBox(south=54.7042, west=20.5065, north=54.7092, east=20.5180),
-    ),
-    "MOSCOW_PATRIARSHIE": (
-        "Москва — Патриаршие пруды",
-        GeoBBox(south=55.7615, west=37.5880, north=55.7660, east=37.5975),
-    ),
-    "SPB_PETROGRAD": (
-        "Санкт-Петербург — Петроградская",
-        GeoBBox(south=59.9540, west=30.3080, north=59.9585, east=30.3190),
-    ),
-}
-
-
 # Road widths in meters by OSM highway tag (fallback when width/lanes absent)
 ROAD_DEFAULT_WIDTHS: Dict[str, float] = {
     "motorway": 14.0,

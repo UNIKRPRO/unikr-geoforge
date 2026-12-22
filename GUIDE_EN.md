@@ -32,10 +32,7 @@
 3. In the **UNIKR GeoForge** panel, set the **Paste Radius (m)** (`250–600 m` is ideal for detailed first-person gameplay).
 4. Click **Paste URL / Coordinates** — North, South, West, and East bounds are filled in automatically.
 
-### Method B — Built-in Presets
-Pick a ready-made location from the **Location** dropdown (e.g., **Kaliningrad — Ploshchad Pobedy & Cathedral**).
-
-### Method C — Manual Coordinates
+### Method B — Manual Coordinates
 Enter WGS84 decimal bounding box coordinates (`South`, `West`, `North`, `East`) directly.
 
 ---
