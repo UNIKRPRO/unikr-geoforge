@@ -108,11 +108,12 @@ PEDESTRIAN_HIGHWAYS = {
     "pedestrian", "footway", "path", "cycleway", "steps",
 }
 
-# Overpass API mirrors with failover order
+# Overpass API mirrors with failover order (used as fallback if direct OSM API 0.6 is unavailable)
 OVERPASS_ENDPOINTS = [
+    "https://overpass.private.coffee/api/interpreter",
     "https://overpass-api.de/api/interpreter",
-    "https://overpass.kumi.systems/api/interpreter",
     "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
+    "https://overpass.kumi.systems/api/interpreter",
 ]
 
 # Satellite XYZ tile templates

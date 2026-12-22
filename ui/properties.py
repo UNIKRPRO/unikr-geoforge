@@ -102,7 +102,7 @@ class RWGSceneProperties(bpy.types.PropertyGroup):
     export_glb_path: StringProperty(
         name="Export .glb Path",
         subtype="FILE_PATH",
-        default="//unikr_geoforge_map.glb",
+        default=os.path.join(os.path.expanduser("~"), "unikr_geoforge_map.glb"),
     )
     last_status: StringProperty(name="Status", default="Ready")
 

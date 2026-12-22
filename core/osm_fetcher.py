@@ -145,9 +145,9 @@ def fetch_osm_xml(
     bbox: GeoBBox,
     cache_dir: str,
     local_osm_path: str = "",
-    timeout: int = 60,
+    timeout: int = 30,
 ) -> str:
-    """Return path to an OSM XML file (from local path, disk cache, or Overpass API)."""
+    """Return path to an OSM XML file (from local path, disk cache, OSM API 0.6, or Overpass)."""
     if local_osm_path and os.path.isfile(local_osm_path):
         return local_osm_path
 
@@ -158,32 +158,52 @@ def fetch_osm_xml(
     if os.path.isfile(cache_path) and os.path.getsize(cache_path) > 256:
         return cache_path
 
-    query = build_overpass_query(bbox)
-    payload = urllib.parse.urlencode({"data": query}).encode("utf-8")
     ctx = _make_ssl_context()
     last_err = None
 
-    for endpoint in OVERPASS_ENDPOINTS:
-        for attempt in range(2):
-            try:
-                req = urllib.request.Request(
-                    endpoint,
-                    data=payload,
-                    headers={"User-Agent": USER_AGENT},
-                    method="POST",
-                )
-                with urllib.request.urlopen(req, timeout=timeout, context=ctx) as resp:
-                    data = resp.read()
-                if b"<osm" not in data[:512]:
-                    raise RuntimeError(f"Non-OSM response from {endpoint}")
-                with open(cache_path, "wb") as f:
-                    f.write(data)
-                return cache_path
-            except Exception as exc:
-                last_err = exc
-                time.sleep(1.0 + attempt)
+    # 1. Primary: Official OpenStreetMap API v0.6 (very fast ~1-2s, no Overpass 504 timeouts)
+    osm_api_url = (
+        f"https://api.openstreetmap.org/api/0.6/map"
+        f"?bbox={bbox.west:.6f},{bbox.south:.6f},{bbox.east:.6f},{bbox.north:.6f}"
+    )
+    try:
+        req = urllib.request.Request(
+            osm_api_url,
+            headers={"User-Agent": USER_AGENT, "Accept": "application/xml"},
+        )
+        with urllib.request.urlopen(req, timeout=timeout, context=ctx) as resp:
+            data = resp.read()
+        if b"<osm" in data[:512]:
+            with open(cache_path, "wb") as f:
+                f.write(data)
+            return cache_path
+    except Exception as exc:
+        last_err = exc
 
-    raise RuntimeError(f"Failed to download OSM data from all Overpass mirrors: {last_err}")
+    # 2. Fallback: Overpass API mirrors
+    query = build_overpass_query(bbox)
+    payload = urllib.parse.urlencode({"data": query}).encode("utf-8")
+
+    for endpoint in OVERPASS_ENDPOINTS:
+        try:
+            req = urllib.request.Request(
+                endpoint,
+                data=payload,
+                headers={"User-Agent": USER_AGENT},
+                method="POST",
+            )
+            with urllib.request.urlopen(req, timeout=timeout, context=ctx) as resp:
+                data = resp.read()
+            if b"<osm" not in data[:512]:
+                raise RuntimeError(f"Non-OSM response from {endpoint}")
+            with open(cache_path, "wb") as f:
+                f.write(data)
+            return cache_path
+        except Exception as exc:
+            last_err = exc
+            time.sleep(0.5)
+
+    raise RuntimeError(f"Failed to download OSM data (API 0.6 & Overpass): {last_err}")
 
 
 def _stitch_rings(ways_coords: List[List[Point2D]]) -> List[List[Point2D]]:
