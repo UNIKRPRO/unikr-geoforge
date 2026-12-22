@@ -1,0 +1,15 @@
+schema_version = "1.0.0"
+id = "unikr_geoforge"
+version = "1.0.0"
+name = "UNIKR GeoForge"
+tagline = "Accurate real-world 3D city generator (OSM + satellite) for Godot 4"
+maintainer = "Kazantsev Vladimir <unikr_1c@mail.ru>"
+type = "add-on"
+tags = ["Import-Export", "3D View"]
+blender_version_min = "4.2.0"
+license = ["LicenseRef-Proprietary"]
+
+[permissions]
+network = "Download OpenStreetMap vector data, satellite imagery tiles, and optional terrain DEM"
+files = "Cache downloaded map tiles and export Godot 4 .glb scenes"
+clipboard = "Parse coordinates or map URLs pasted from clipboard"

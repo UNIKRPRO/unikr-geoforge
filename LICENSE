@@ -1,0 +1,71 @@
+UNIKR GeoForge — Proprietary Software License Agreement
+Copyright (c) 2026 Kazantsev Vladimir (Russia)
+Contact: unikr_1c@mail.ru
+
+ALL RIGHTS RESERVED.
+
+================================================================================
+ENGLISH VERSION
+================================================================================
+
+1. OWNERSHIP & COPYRIGHT
+   UNIKR GeoForge ("the Software"), including its source code, architecture,
+   scripts, user interface, documentation, and packaged archives, is the
+   exclusive intellectual property of Kazantsev Vladimir (Russia).
+
+2. PERMITTED USE
+   You are granted a non-exclusive, non-transferable right to download, install,
+   and use the unmodified Software in Blender for personal or commercial 3D
+   content creation and game development (including Godot 4 projects).
+   3D models and scenes exported by you using the Software may be used freely
+   in your projects, subject to the licenses of the underlying map/imagery data
+   (e.g., OpenStreetMap ODbL 1.0: "© OpenStreetMap contributors").
+
+3. RESTRICTIONS (NO MODIFICATION OR DERIVATIVE WORKS)
+   WITHOUT THE PRIOR WRITTEN CONSENT OF THE AUTHOR (unikr_1c@mail.ru), YOU MAY NOT:
+   - Modify, adapt, translate, alter, or create derivative works based on the
+     Software or any part of its source code;
+   - Redistribute, republish, sublicense, sell, rent, or bundle modified or
+     rebranded versions of the Software;
+   - Remove, obscure, or alter any copyright notices, author credits, or
+     license notices contained in the Software.
+
+4. DISCLAIMER OF WARRANTY
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY CLAIM, DAMAGES, OR
+   OTHER LIABILITY ARISING FROM THE USE OF THE SOFTWARE.
+
+================================================================================
+РУССКАЯ ВЕРСИЯ (ЛИЦЕНЗИОННОЕ СОГЛАШЕНИЕ)
+================================================================================
+
+1. АВТОРСКОЕ ПРАВО
+   Плагин UNIKR GeoForge («Программное обеспечение»), включая исходный код,
+   архитектуру, скрипты, интерфейс, документацию и дистрибутивные архивы,
+   является исключительной интеллектуальной собственностью автора:
+   Kazantsev Vladimir (Россия), e-mail: unikr_1c@mail.ru. Все права защищены.
+
+2. РАЗРЕШЁННОЕ ИСПОЛЬЗОВАНИЕ
+   Пользователю предоставляется право бесплатно скачивать, устанавливать и
+   использовать неизменённую версию Программного обеспечения в Blender для
+   личных и коммерческих проектов (в том числе для создания 3D-локаций и игр
+   на движке Godot 4).
+   Экспортированные вами 3D-модели и сцены принадлежат вам (с соблюдением
+   лицензий используемых картографических источников, в частности OpenStreetMap
+   ODbL 1.0: «© участники OpenStreetMap»).
+
+3. ЗАПРЕТ НА ПЕРЕДЕЛКУ И ПЕРЕРАБОТКУ
+   БЕЗ ПРЕДВАРИТЕЛЬНОГО ПИСЬМЕННОГО СОГЛАСИЯ АВТОРА (unikr_1c@mail.ru) ЗАПРЕЩАЕТСЯ:
+   - Изменять, дорабатывать, переделывать, перерабатывать исходный код
+     Программного обеспечения или создавать на его основе производные продукты;
+   - Распространять, публиковать, продавать, передавать по сублицензии или
+     выдавать за свой продукт изменённые или переименованные версии плагина;
+   - Удалять или изменять уведомления об авторстве, копирайте и данной лицензии.
+
+4. ОТКАЗ ОТ ГАРАНТИЙ
+   Программное обеспечение предоставляется по принципу «КАК ЕСТЬ» (AS IS), без
+   каких-либо явных или подразумеваемых гарантий. Автор не несёт ответственности
+   за любой ущерб, связанный с использованием данного Программного обеспечения.
+
+По вопросам получения письменного согласия на доработку, коммерческого
+сотрудничества или обратной связи обращайтесь: unikr_1c@mail.ru.
